@@ -40,46 +40,134 @@ async function getAllowedReport(req, res) {
 }
 
 // POST /reports  -> buat laporan
+
 router.post("/", async (req, res) => {
   try {
-    const { date, problem, solving, kendala, saran } = req.body || {};
+    const {
+      date,
+      problem,
+      solving,
+      kendala,
+      saran,
+      attendanceStatus = "HADIR",
+      latitude,
+      longitude,
+    } = req.body || {};
 
-    if (!problem && !solving) {
-      return res.status(400).json({ message: "Laporan Gagal" });
-    }
-    if (!problem) {
-      return res.status(400).json({ message: "problem harus terisi" });
-    }
-    if (!solving) {
-      return res.status(400).json({ message: "solving harus terisi" });
+    // Validasi kolom wajib
+    if (
+      typeof problem !== "string" ||
+      typeof solving !== "string" ||
+      typeof kendala !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Uraian aktivitas, pembelajaran, dan kendala wajib diisi",
+      });
     }
 
+    const aktivitas = problem.trim();
+    const pembelajaran = solving.trim();
+    const kendalaTeks = kendala.trim();
+
+    if (
+      aktivitas.length < 100 ||
+      pembelajaran.length < 100 ||
+      kendalaTeks.length < 100
+    ) {
+      return res.status(400).json({
+        message: "Aktivitas, pembelajaran, dan kendala minimal 100 karakter",
+      });
+    }
+
+    if (
+      !["HADIR", "IZIN", "TIDAK_HADIR"].includes(attendanceStatus)
+    ) {
+      return res.status(400).json({
+        message: "Status kehadiran tidak valid",
+      });
+    }
+
+    // Validasi tanggal
     const tanggal = date || today();
-    if (!isValidDate(tanggal)) {
-      return res.status(400).json({ message: "format date harus YYYY-MM-DD" });
+
+    if (
+      !isValidDate(tanggal) ||
+      new Date(`${tanggal}T00:00:00.000Z`).toISOString().slice(0, 10) !== tanggal
+    ) {
+      return res.status(400).json({
+        message: "Format date harus YYYY-MM-DD dan merupakan tanggal valid",
+      });
+    }
+
+    // Koordinat harus dikirim berpasangan
+    const koordinatAda =
+      latitude !== undefined &&
+      latitude !== null &&
+      longitude !== undefined &&
+      longitude !== null;
+
+    const koordinatSebagian =
+      (latitude !== undefined && latitude !== null) !==
+      (longitude !== undefined && longitude !== null);
+
+    if (koordinatSebagian) {
+      return res.status(400).json({
+        message: "Latitude dan longitude harus dikirim bersama",
+      });
+    }
+
+    if (
+      koordinatAda &&
+      (
+        typeof latitude !== "number" ||
+        typeof longitude !== "number" ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      )
+    ) {
+      return res.status(400).json({
+        message: "Koordinat GPS tidak valid",
+      });
     }
 
     const report = await prisma.report.create({
       data: {
-        date: new Date(tanggal),
-        problem,
-        solving,
-        kendala,
-        saran,
-        userId: req.user.id, // diambil dari token, bukan dari body
+        date: new Date(`${tanggal}T00:00:00.000Z`),
+        problem: aktivitas,
+        solving: pembelajaran,
+        kendala: kendalaTeks,
+        saran:
+          typeof saran === "string" && saran.trim()
+            ? saran.trim()
+            : null,
+        attendanceStatus,
+        approvalStatus: "MENUNGGU",
+        latitude: koordinatAda ? latitude : null,
+        longitude: koordinatAda ? longitude : null,
+        userId: req.user.id,
       },
     });
 
-    return res.status(200).json(report);
+    return res.status(201).json(report);
   } catch (err) {
-    // P2002 = pelanggaran @@unique([userId, date])
     if (err.code === "P2002") {
-      return res.status(400).json({ message: "laporan untuk tanggal ini sudah ada" });
+      return res.status(400).json({
+        message: "Laporan untuk tanggal ini sudah ada",
+      });
     }
+
     console.error(err);
-    return res.status(500).json({ message: "terjadi kesalahan pada server" });
+
+    return res.status(500).json({
+      message: "Terjadi kesalahan pada server",
+    });
   }
 });
+
 
 // GET /reports  -> daftar laporan (USER: miliknya, ADMIN: semua)
 router.get("/", async (req, res) => {

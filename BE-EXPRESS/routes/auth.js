@@ -35,10 +35,19 @@ router.post("/register", async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
-      data: { username, password: hashedPassword, name },
-      select: { id: true, username: true, name: true },
+      data: {
+        username,
+        password: hashedPassword,
+        name,
+        role: "USER",
+      },
+      select: {
+        id: true,
+        username: true,
+        name: true,
+        role: true,
+      },
     });
-
     return res.status(200).json(user);
   } catch (err) {
     // P2002 = pelanggaran unique (username sudah dipakai)
@@ -87,10 +96,11 @@ router.post("/login", async (req, res) => {
     );
 
     return res.status(200).json({
-      id: user.id,
-      username: user.username,
-      name: user.name,
-      token,
+       id: user.id,
+    username: user.username,
+    name: user.name,
+    role: user.role,
+    token,
     });
   } catch (err) {
     console.error(err);

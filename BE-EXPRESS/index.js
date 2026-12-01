@@ -7,6 +7,7 @@ const authRouter = require("./routes/auth");
 const reportsRouter = require("./routes/reports");
 const profileRouter = require("./routes/profile");
 const { authenticate, authorize } = require("./middlewares/auth");
+const adminRouter = require("./routes/admin");
 
 const app = express();
 
@@ -30,12 +31,19 @@ app.get("/me", authenticate, (req, res) => {
   res.status(200).json(req.user);
 });
 
+// Waktu dibuat oleh server; endpoint ini hanya tersedia untuk sesi login.
+app.get("/time", authenticate, (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.status(200).json({ serverTime: new Date().toISOString() });
+});
+
 app.get("/admin", authenticate, authorize("ADMIN"), (req, res) => {
   res.status(200).json({ message: "halo admin" });
 });
 
 app.use("/reports", reportsRouter);
 app.use("/profile", profileRouter);
+app.use("/admin", adminRouter);
 
 const PORT = process.env.PORT || 3000;
 module.exports = app.listen(PORT, () => {
