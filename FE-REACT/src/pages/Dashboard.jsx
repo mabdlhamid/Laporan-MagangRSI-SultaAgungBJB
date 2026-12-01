@@ -6,7 +6,6 @@ import { ambilProfil, simpanProfil } from '../lib/profil.js'
 import { ambilLaporan, buatLaporan } from '../lib/laporan.js'
 import Perkembangan from './Perkembangan.jsx'
 import KalenderKehadiran from '../components/KalenderKehadiran.jsx'
-
 // tanggal hari ini (zona WITA) format YYYY-MM-DD
 const hariIni = () =>
   new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' })
@@ -92,27 +91,44 @@ function DaftarLaporan({ data, kosong }) {
   if (data.length === 0) return <Pesan>{kosong}</Pesan>
 
   return (
-    <ul className="divide-y divide-base-300">
-      {data.map((item) => (
-        <li key={item.id} className="py-4 first:pt-0 last:pb-0">
-          <p className="text-xs font-semibold text-primary">{formatTanggal(item.date)}</p>
-          <p className="mt-2 text-xs text-neutral">Masalah</p>
-          <p className="text-sm font-semibold leading-6">{item.problem}</p>
-          <p className="mt-2 text-xs text-neutral">Penyelesaian</p>
-          <p className="text-sm leading-6">{item.solving}</p>
-          {item.kendala && (
-            <p className="mt-2 text-xs leading-5 text-neutral">Kendala: {item.kendala}</p>
-          )}
-          {item.saran && (
-            <p className="mt-1 text-xs leading-5 text-neutral">Saran: {item.saran}</p>
-          )}
-        </li>
-      ))}
-    </ul>
+    
+<ul className="divide-y divide-base-300">
+  {data.map((item) => (
+    <li key={item.id} className="min-w-0 py-4 first:pt-0 last:pb-0">
+      <p className="text-xs font-semibold text-primary">
+        {formatTanggal(item.date)}
+      </p>
+
+      <p className="mt-2 text-xs text-neutral">Masalah</p>
+      <p className="min-w-0 whitespace-pre-wrap break-words text-sm font-semibold leading-6">
+        {item.problem}
+      </p>
+
+      <p className="mt-2 text-xs text-neutral">Penyelesaian</p>
+      <p className="min-w-0 whitespace-pre-wrap break-words text-sm leading-6">
+        {item.solving}
+      </p>
+
+      {item.kendala && (
+        <p className="mt-2 min-w-0 whitespace-pre-wrap break-words text-xs leading-5 text-neutral">
+          Kendala: {item.kendala}
+        </p>
+      )}
+
+      {item.saran && (
+        <p className="mt-1 min-w-0 whitespace-pre-wrap break-words text-xs leading-5 text-neutral">
+          Saran: {item.saran}
+        </p>
+      )}
+    </li>
+  ))}
+</ul>
+
   )
 }
 
-export default function Dashboard({ sesi, onLogout }) {
+export default function Dashboard({ sesi, onLogout, onManajemenAkun}) {
+  console.log('Data sesi login:', sesi)
   const [menuAktif, setMenuAktif] = useState('dashboard') // 'dashboard' | 'laporan' | 'profil'
 
   // ---------- Profil ----------
@@ -128,13 +144,25 @@ export default function Dashboard({ sesi, onLogout }) {
   const [profilSiap, setProfilSiap] = useState(false)
 
   useEffect(() => {
-    ambilProfil(sesi.token)
-      .then(setProfil)
-      .catch((err) => {
-        if (err.status === 401) onLogout() // token kedaluwarsa
-      })
-      .finally(() => setProfilSiap(true))
-  }, [sesi.token])
+    let aktif = true
+
+    async function muatProfil() {
+      try {
+        const data = await ambilProfil(sesi.token)
+        if (aktif) setProfil(data)
+      } catch (err) {
+        if (err.status === 401) onLogout()
+        else console.error('Gagal memuat profil:', err)
+      } finally {
+        if (aktif) setProfilSiap(true)
+      }
+    }
+
+    muatProfil()
+    return () => {
+      aktif = false
+    }
+  }, [sesi.token, onLogout])
 
   async function handleSimpanProfil(dataBaru) {
     const tersimpan = await simpanProfil(sesi.token, dataBaru)
@@ -173,7 +201,7 @@ const [longitude, setLongitude] = useState(null)
         else setErrorMuat(kapital(err.message))
       })
       .finally(() => setMemuat(false))
-  }, [sesi.token])
+  }, [sesi.token, onLogout])
 
   async function handleSimpanLaporan(e) {
     e.preventDefault()
@@ -238,6 +266,23 @@ const [longitude, setLongitude] = useState(null)
   const bulanIni = laporan.filter((l) => l.date.slice(0, 7) === sekarang.slice(0, 7)).length
   const sudahHariIni = laporan.some((l) => l.date.slice(0, 10) === sekarang)
 
+const laporanHariIni = laporan.find(
+  (l) => l.date.slice(0, 10) === sekarang
+)
+
+const statusKehadiran = {
+  HADIR: 'Hadir',
+  IZIN: 'Izin',
+  TIDAK_HADIR: 'Tidak Hadir',
+}
+
+const statusPersetujuan = {
+  MENUNGGU: 'Menunggu persetujuan',
+  DISETUJUI: 'Disetujui mentor',
+  DITOLAK: 'Ditolak',
+  PERLU_TINDAKAN: 'Perlu tindakan',
+}
+
   const laporanTampil = laporan.filter((item) => {
     const kata = pencarian.toLowerCase()
     return (
@@ -258,31 +303,25 @@ const [longitude, setLongitude] = useState(null)
     </button>
   )
 
-  const statistik = [
-    { label: 'Total', nilai: total, ikon: 'clipboard', warna: 'text-primary bg-primary/10' },
-    { label: 'Bulan ini', nilai: bulanIni, ikon: 'calendar', warna: 'text-sky-700 bg-sky-50' },
-    sudahHariIni
-      ? { label: 'Hari ini', nilai: 'Sudah', ikon: 'check', warna: 'text-emerald-700 bg-emerald-50' }
-      : { label: 'Hari ini', nilai: 'Belum', ikon: 'clock', warna: 'text-amber-600 bg-amber-50' },
-  ]
-
   const isiKosong = memuat ? 'Memuat laporan…' : errorMuat || 'Belum ada laporan.'
 
   return (
-    <>
-      {menuAktif === 'profil' && !profilSiap && (
-        <Halaman judul="Edit Profil">
-          <p className="text-sm text-neutral">Memuat profil…</p>
-        </Halaman>
-      )}
+  <>
+    {/* Semua tampilan Dashboard yang sudah ada */}
+    {menuAktif === 'profil' && !profilSiap && (
+      <Halaman judul="Edit Profil">
+        <p className="text-sm text-neutral">Memuat profil…</p>
+      </Halaman>
+    )}
 
-      {menuAktif === 'profil' && profilSiap && (
-        <EditProfil
-          profil={profil}
-          onSimpan={handleSimpanProfil}
-          onBatal={() => pindah('dashboard')}
-        />
-      )}
+    {menuAktif === 'profil' && profilSiap && (
+      <EditProfil
+        profil={profil}
+        onSimpan={handleSimpanProfil}
+        onBatal={() => pindah('dashboard')}
+        onLogout={onLogout}
+      />
+    )}
 
       
 {menuAktif === 'dashboard' && (
@@ -321,12 +360,24 @@ const [longitude, setLongitude] = useState(null)
       MagangHub
     </h2>
     <p className="text-xs text-slate-500">
-      Portal peserta magang
-    </p>
+  {sesi.role === 'ADMIN'
+    ? 'Portal Administrator'
+    : sesi.role === 'MENTOR'
+      ? 'Portal Mentor'
+      : 'Portal Peserta Magang'}
+</p>
   </div>
 </section>
 
-    
+    {sesi.role === 'ADMIN' && (
+  <button
+    type="button"
+    onClick={onManajemenAkun}
+    className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800"
+  >
+    Manajemen Akun
+  </button>
+)}
     {/* Pengumuman */}
     <section className="mb-5 rounded-3xl border border-amber-200/70 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-5 shadow-sm">
       <div className="flex items-start gap-3">
@@ -346,87 +397,113 @@ const [longitude, setLongitude] = useState(null)
     </section>
 
     {/* Status kehadiran hari ini */}
-  <section className="overflow-hidden rounded-3xl border border-teal-100 bg-base-100 p-5 shadow-xl shadow-teal-950/5 sm:p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Ikon nama="calendar" ukuran={23} />
-          </span>
+ 
+<section className="overflow-hidden rounded-3xl border border-teal-100 bg-base-100 p-5 shadow-xl shadow-teal-950/5 sm:p-6">
+  <div className="flex items-start justify-between gap-3">
+    <div className="flex min-w-0 items-start gap-3">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <Ikon nama="calendar" ukuran={23} />
+      </span>
 
-          <div>
-            <h2 className="text-lg font-bold">Hari Ini</h2>
-            <p className="mt-1 text-sm font-semibold">
-              {new Date(`${sekarang}T12:00:00`).toLocaleDateString(
-                'id-ID',
-                {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                }
-              )}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-neutral">
-              Periode magang 16–15
-            </p>
-          </div>
-        </div>
+      <div>
+        <h2 className="text-lg font-bold">Hari Ini</h2>
+        <p className="mt-1 text-sm font-semibold">
+          {new Date(`${sekarang}T12:00:00`).toLocaleDateString(
+            'id-ID',
+            {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            }
+          )}
+        </p>
+        <p className="mt-1 text-xs leading-5 text-neutral">
+          Periode magang 16–15
+        </p>
+      </div>
+    </div>
 
-        <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
-          Aktif
+    <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+      Aktif
+    </span>
+  </div>
+
+  <div
+    className={`mx-auto mt-6 flex h-20 w-20 items-center justify-center rounded-full ${
+      laporanHariIni
+        ? 'bg-emerald-50 text-emerald-600'
+        : 'bg-teal-50 text-teal-700'
+    }`}
+  >
+    {laporanHariIni ? (
+      <Ikon nama="check" ukuran={38} />
+    ) : (
+      <Ikon nama="clipboard" ukuran={38} />
+    )}
+  </div>
+
+  <div className="mt-5 text-center">
+    <h3 className="text-lg font-bold text-slate-900">
+      {laporanHariIni
+        ? 'Laporan hari ini sudah dikirim'
+        : 'Belum ada laporan hari ini'}
+    </h3>
+
+    <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
+      {laporanHariIni
+        ? 'Status kehadiran dan persetujuan laporanmu ditampilkan di bawah.'
+        : 'Catat aktivitas magangmu agar riwayat kehadiran tetap terbarui.'}
+    </p>
+  </div>
+
+  {laporanHariIni && (
+    <div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-slate-600">
+          Status kehadiran
+        </span>
+
+        <span className="rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-800">
+          {statusKehadiran[laporanHariIni.attendanceStatus] ??
+            laporanHariIni.attendanceStatus}
         </span>
       </div>
 
-     
-<div
-  className={`mx-auto mt-6 flex h-20 w-20 items-center justify-center rounded-full ${
-    sudahHariIni
-      ? 'bg-emerald-50 text-emerald-600'
-      : 'bg-teal-50 text-teal-700'
-  }`}
->
-  {sudahHariIni ? (
-    <Ikon nama="check" ukuran={38} />
-  ) : (
-    <Ikon nama="clipboard" ukuran={38} />
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-slate-600">
+          Persetujuan mentor
+        </span>
+
+        <span className="rounded-full bg-amber-100 px-3 py-1 text-right text-xs font-bold text-amber-800">
+          {statusPersetujuan[laporanHariIni.approvalStatus] ??
+            laporanHariIni.approvalStatus}
+        </span>
+      </div>
+    </div>
   )}
-</div>
 
+  <button
+    type="button"
+    onClick={() => pindah('laporan')}
+    className="mt-5 flex min-h-14 w-full items-center justify-between rounded-2xl bg-gradient-to-r from-blue-800 via-blue-700 to-teal-700 px-4 py-3 font-bold text-white shadow-lg shadow-blue-900/20 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0"
+  >
+    <span className="flex items-center gap-3">
+      <Ikon nama="clipboard" ukuran={21} />
+      {laporanHariIni
+        ? 'Lihat Riwayat Laporan'
+        : 'Isi Laporan Hari Ini'}
+    </span>
 
-      <div className="mt-5 text-center">
-        
-      <h3 className="text-lg font-bold text-slate-900">
-        {sudahHariIni
-          ? 'Laporan hari ini sudah diisi'
-          : 'Belum ada laporan hari ini'}
-      </h3>
+    <span className="text-2xl leading-none">›</span>
+  </button>
 
-      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
-        {sudahHariIni
-          ? 'Terima kasih, laporan aktivitasmu hari ini sudah tercatat.'
-          : 'Catat aktivitas magangmu agar riwayat kehadiran tetap terbarui.'}
-      </p>
+  <div className="mt-4 flex items-center justify-center gap-2 text-xs font-semibold text-neutral">
+    <Ikon nama="clock" ukuran={15} />
+    Waktu server mengikuti zona WITA (GMT+8)
+  </div>
+</section>
 
-      </div>
-
-      <button
-        type="button"
-        onClick={() => pindah('laporan')}
-className="mt-5 flex min-h-14 w-full items-center justify-between rounded-2xl bg-gradient-to-r from-blue-800 via-blue-700 to-teal-700 px-4 py-3 font-bold text-white shadow-lg shadow-blue-900/20 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0"
->
-        <span className="flex items-center gap-3">
-          <Ikon nama="clipboard" ukuran={21} />
-          {sudahHariIni ? 'Lihat Riwayat Laporan' : 'Isi Laporan Hari Ini'}
-        </span>
-
-        <span className="text-2xl leading-none">›</span>
-      </button>
-
-      <div className="mt-4 flex items-center justify-center gap-2 text-xs font-semibold text-neutral">
-        <Ikon nama="clock" ukuran={15} />
-        Waktu server mengikuti zona WITA (GMT+8)
-      </div>
-    </section>
 
     {/* Ringkasan aktivitas */}
     <section className="mt-5 grid grid-cols-2 gap-3">

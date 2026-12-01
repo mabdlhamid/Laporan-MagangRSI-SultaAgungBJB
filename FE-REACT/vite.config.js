@@ -10,6 +10,7 @@ export default defineConfig({
       '/register': 'http://localhost:3000',
       '/reports': 'http://localhost:3000',
       '/profile': 'http://localhost:3000',
+      '/time': 'http://localhost:3000',
     },
   },
 })

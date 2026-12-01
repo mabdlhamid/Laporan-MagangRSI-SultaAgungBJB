@@ -44,7 +44,7 @@ function Field({ id, label, opsional, error, children }) {
   )
 }
 
-export default function EditProfil({ profil, onSimpan, onBatal }) {
+export default function EditProfil({ profil, onSimpan, onBatal, onLogout }) {
   const [sedangEdit, setSedangEdit] = useState(false)
   const [form, setForm] = useState({
     nama: profil.nama || '',
@@ -231,6 +231,32 @@ export default function EditProfil({ profil, onSimpan, onBatal }) {
           >
             Kembali ke Dashboard
           </button>
+
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-error/30 bg-base-100 text-sm font-semibold text-error transition hover:bg-error/5 active:scale-[0.99]"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="M16 17l5-5-5-5" />
+              <path d="M21 12H9" />
+            </svg>
+            Keluar dari Akun
+          </button>
+
         </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">

@@ -45,3 +45,19 @@ export async function simpanProfil(token, p) {
   })
   return dariServer(data)
 }
+
+export async function ambilDaftarAkun(token) {
+  return panggil('/admin/users', token)
+}
+
+export async function buatAkun(token, akun) {
+  return panggil('/admin/users', token, {
+    method: 'POST',
+    body: JSON.stringify({
+      username: akun.username,
+      password: akun.password,
+      name: akun.name,
+      role: akun.role,
+    }),
+  })
+}
