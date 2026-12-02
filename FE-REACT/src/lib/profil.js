@@ -23,7 +23,9 @@ const dariServer = (u) => ({
   institusi: u.institusi || '',
   jurusan: u.jurusan || '',
   divisi: u.divisi || '',
+  tanggalMulaiMagang: u.tanggalMulaiMagang ? u.tanggalMulaiMagang.slice(0, 10) : '',
   bio: u.bio || '',
+  fotoProfilUrl: u.fotoProfilUrl || '',
 })
 
 export async function ambilProfil(token) {
@@ -46,6 +48,28 @@ export async function simpanProfil(token, p) {
   return dariServer(data)
 }
 
+export async function unggahFotoProfil(token, file) {
+  const isi = new FormData()
+  isi.append('foto', file)
+
+  const res = await fetch('/profile/photo', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: isi,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(data.message || 'Gagal mengunggah foto profil.')
+    err.status = res.status
+    throw err
+  }
+  return dariServer(data)
+}
+
+export async function hapusFotoProfil(token) {
+  return dariServer(await panggil('/profile/photo', token, { method: 'DELETE' }))
+}
+
 export async function ambilDaftarAkun(token) {
   return panggil('/admin/users', token)
 }
@@ -59,5 +83,20 @@ export async function buatAkun(token, akun) {
       name: akun.name,
       role: akun.role,
     }),
+  })
+}
+
+export function hapusAkun(token, userId) {
+  return panggil(`/admin/users/${userId}`, token, { method: 'DELETE' })
+}
+
+export function ambilRingkasanAdmin(token) {
+  return panggil('/admin/overview', token)
+}
+
+export function tetapkanMentor(token, userId, mentorId) {
+  return panggil(`/admin/users/${userId}/mentor`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ mentorId }),
   })
 }

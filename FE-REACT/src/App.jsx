@@ -2,7 +2,6 @@
 import { useCallback, useState } from 'react'
 import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
-import Register from './pages/Register.jsx'
 import ManajemenAkun from './pages/ManajemenAkun.jsx'
 import WaktuServer from './components/WaktuServer.jsx'
 
@@ -32,15 +31,10 @@ export default function App() {
   setHalaman('login')
 }, [])
 
- if (!sesi && halaman === 'daftar') {
-  return <Register onMasuk={() => setHalaman('login')} />
-}
-
   if (!sesi) {
     return (
       <Login
         onSuccess={handleLogin}
-        onDaftar={() => setHalaman('daftar')}
       />
     )
   }
@@ -53,6 +47,7 @@ if (halaman === 'manajemen-akun' && sesi.role === 'ADMIN') {
       <ManajemenAkun
         sesi={sesi}
         onKembali={() => setHalaman('dashboard')}
+        onLogout={handleLogout}
       />
     </>
   )

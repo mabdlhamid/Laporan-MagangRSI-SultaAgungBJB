@@ -46,7 +46,7 @@ function IkonMataCoret() {
   )
 }
 
-export default function Login({ onSuccess, onDaftar }) {
+export default function Login({ onSuccess }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [lihat, setLihat] = useState(false)
@@ -279,27 +279,11 @@ export default function Login({ onSuccess, onDaftar }) {
               </button>
             </form>
 
-            <div className="my-7 flex items-center gap-3">
-              <div className="h-px flex-1 bg-base-300" />
-              <span className="text-xs text-neutral">ATAU</span>
-              <div className="h-px flex-1 bg-base-300" />
-            </div>
-
-            <p className="text-center text-sm text-neutral">
-              Belum memiliki akun?{' '}
-              <button
-                type="button"
-                onClick={onDaftar}
-                className="font-bold text-primary transition hover:underline"
-              >
-                Daftar sekarang
-              </button>
-            </p>
           </div>
 
           <div className="border-t border-base-300 bg-base-200/70 px-5 py-4 text-center">
             <p className="text-xs leading-relaxed text-neutral sm:text-sm">
-              Pastikan kamu menggunakan akun yang terdaftar.
+              Akun dibuat oleh admin. Hubungi admin jika belum memiliki akun.
             </p>
           </div>
         </section>

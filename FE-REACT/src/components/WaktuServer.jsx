@@ -14,6 +14,7 @@ export default function WaktuServer({ token }) {
 
   useEffect(() => {
     let aktif = true
+    let selisihWaktuServer = null
     const controller = new AbortController()
 
     async function ambilWaktuServer() {
@@ -29,7 +30,8 @@ export default function WaktuServer({ token }) {
         if (Number.isNaN(tanggalServer.getTime())) throw new Error('Waktu server tidak valid')
 
         if (aktif) {
-          setWaktu(FORMAT_WITA.format(tanggalServer))
+          selisihWaktuServer = tanggalServer.getTime() - Date.now()
+          setWaktu(FORMAT_WITA.format(new Date(Date.now() + selisihWaktuServer)))
           setGagal(false)
         }
       } catch {
@@ -38,12 +40,18 @@ export default function WaktuServer({ token }) {
     }
 
     ambilWaktuServer()
-    const interval = setInterval(ambilWaktuServer, 60_000)
+    const intervalSinkronisasi = setInterval(ambilWaktuServer, 60_000)
+    const intervalDetik = setInterval(() => {
+      if (aktif && selisihWaktuServer !== null) {
+        setWaktu(FORMAT_WITA.format(new Date(Date.now() + selisihWaktuServer)))
+      }
+    }, 1_000)
 
     return () => {
       aktif = false
       controller.abort()
-      clearInterval(interval)
+      clearInterval(intervalSinkronisasi)
+      clearInterval(intervalDetik)
     }
   }, [token])
 

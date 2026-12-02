@@ -1,102 +1,148 @@
-
 import Halaman from '../components/Halaman.jsx'
 
-const menuPerkembangan = [
-  {
-    judul: 'Kurikulum',
-    deskripsi: 'Kurikulum Magang dan Fokus Pembelajaran',
-    ikon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.8" className="h-6 w-6">
-        <path d="M3 5.5A3.5 3.5 0 0 1 6.5 2H12v18H6.5A3.5 3.5 0 0 0 3 23z" />
-        <path d="M21 5.5A3.5 3.5 0 0 0 17.5 2H12v18h5.5a3.5 3.5 0 0 1 3.5 3z" />
-      </svg>
-    ),
-    warna: 'bg-purple-100 text-purple-600',
-  },
-  {
-    judul: 'Evaluasi Bulanan',
-    deskripsi: 'Penilaian Mentor per periode',
-    ikon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.8" className="h-6 w-6">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <path d="M14 2v6h6M8 13h8M8 17h8" />
-      </svg>
-    ),
-    warna: 'bg-blue-100 text-blue-600',
-  },
-  {
-    judul: 'Uang Saku',
-    deskripsi: 'Rincian pembayaran per periode',
-    ikon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.8" className="h-6 w-6">
-        <rect x="3" y="6" width="18" height="15" rx="2" />
-        <path d="M3 9h18M16 14h2" />
-        <path d="M6 6V4a2 2 0 0 1 2-2h11" />
-      </svg>
-    ),
-    warna: 'bg-orange-100 text-orange-600',
-  },
-  {
-    judul: 'Survei',
-    deskripsi: 'Survei dan umpan balik program magang',
-    ikon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.8" className="h-6 w-6">
-        <rect x="4" y="4" width="16" height="18" rx="2" />
-        <path d="M9 2h6v4H9zM8 12l2 2 4-4M8 18h8" />
-      </svg>
-    ),
-    warna: 'bg-green-100 text-green-600',
-  },
-]
+const labelKehadiran = {
+  HADIR: 'Hadir',
+  IZIN_DENGAN_KETERANGAN: 'Izin dengan keterangan',
+  IZIN_TANPA_KETERANGAN: 'Izin tanpa keterangan',
+  IZIN: 'Izin (data lama)',
+  TIDAK_HADIR: 'Tidak hadir (data lama)',
+}
 
-export default function Perkembangan() {
+const labelPersetujuan = {
+  MENUNGGU: 'Menunggu persetujuan',
+  DISETUJUI: 'Disetujui mentor',
+  DITOLAK: 'Ditolak',
+  PERLU_TINDAKAN: 'Perlu perbaikan',
+}
+
+const warnaPersetujuan = {
+  MENUNGGU: 'bg-amber-100 text-amber-800',
+  DISETUJUI: 'bg-emerald-100 text-emerald-800',
+  DITOLAK: 'bg-red-100 text-red-800',
+  PERLU_TINDAKAN: 'bg-sky-100 text-sky-800',
+}
+
+function formatTanggal(iso) {
+  return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+export default function Perkembangan({ laporan = [], totalLaporan }) {
+  const kehadiran = laporan.reduce(
+    (jumlah, item) => {
+      if (Object.hasOwn(jumlah, item.attendanceStatus)) {
+        jumlah[item.attendanceStatus] += 1
+      }
+      return jumlah
+    },
+    {
+      HADIR: 0,
+      IZIN_DENGAN_KETERANGAN: 0,
+      IZIN_TANPA_KETERANGAN: 0,
+      IZIN: 0,
+      TIDAK_HADIR: 0,
+    }
+  )
+
+  const persetujuan = laporan.reduce(
+    (jumlah, item) => {
+      if (Object.hasOwn(jumlah, item.approvalStatus)) {
+        jumlah[item.approvalStatus] += 1
+      }
+      return jumlah
+    },
+    { MENUNGGU: 0, DISETUJUI: 0, DITOLAK: 0, PERLU_TINDAKAN: 0 }
+  )
+
+  const laporanTerbaru = [...laporan]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 5)
+
+  const totalTercatat = totalLaporan ?? laporan.length
+  const statusKehadiranTampil = Object.entries(labelKehadiran).filter(
+    ([status]) =>
+      ['HADIR', 'IZIN_DENGAN_KETERANGAN', 'IZIN_TANPA_KETERANGAN'].includes(status) ||
+      kehadiran[status] > 0
+  )
+
   return (
     <Halaman
-      judul="Perkembangan Magang"
-      deskripsi="Lihat kurikulum, evaluasi bulanan, pembayaran uang saku, dan survei program Anda."
+      judul="Perkembangan Peserta"
+      deskripsi="Ringkasan kehadiran dan perkembangan laporan magang berdasarkan isian Anda."
       kartu={false}
     >
-      <div className="space-y-4">
-        {menuPerkembangan.map((item) => (
-          <button
-            key={item.judul}
-            type="button"
-            onClick={() => {
-              alert(`${item.judul} belum tersedia.`)
-            }}
-            className="flex w-full items-center gap-3 rounded-2xl border border-base-300/70 bg-base-100 p-4 text-left shadow-sm transition hover:border-primary/30 hover:shadow-md sm:gap-4 sm:p-5"
-          >
-            <span
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${item.warna}`}
-            >
-              {item.ikon}
-            </span>
+      <section className="mb-4 rounded-3xl bg-gradient-to-br from-teal-800 to-emerald-700 p-5 text-white shadow-lg shadow-teal-900/10">
+        <p className="text-sm font-semibold text-teal-100">Total laporan yang sudah dibuat</p>
+        <p className="mt-2 text-4xl font-extrabold">{totalTercatat}</p>
+        <p className="mt-2 text-xs text-teal-100">Data diambil dari laporan kegiatan magang Anda.</p>
+      </section>
 
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold">{item.judul}</span>
-              <span className="my-2 block border-t border-base-300" />
-              <span className="block text-xs leading-5 text-neutral sm:text-sm">
-                {item.deskripsi}
-              </span>
-            </span>
+      <section className="rounded-3xl border border-base-300 bg-base-100 p-5 shadow-sm">
+        <h2 className="font-bold">Rekap kehadiran</h2>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+          {statusKehadiranTampil.map(([status, label]) => (
+            <div key={status} className="rounded-2xl bg-base-200/70 p-3 sm:p-4">
+              <p className="text-xs font-semibold text-neutral">{label}</p>
+              <p className="mt-2 text-2xl font-extrabold">{kehadiran[status]}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="h-5 w-5 shrink-0"
-              aria-hidden="true"
-            >
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </button>
-        ))}
-      </div>
+      <section className="mt-4 rounded-3xl border border-base-300 bg-base-100 p-5 shadow-sm">
+        <h2 className="font-bold">Status persetujuan mentor</h2>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          {Object.entries(labelPersetujuan).map(([status, label]) => (
+            <div key={status} className="rounded-2xl bg-base-200/70 p-3 sm:p-4">
+              <p className="text-xs font-semibold text-neutral">{label}</p>
+              <p className="mt-2 text-2xl font-extrabold">{persetujuan[status]}</p>
+            </div>
+          ))}
+        </div>
+        {totalTercatat > laporan.length && (
+          <p className="mt-3 text-xs leading-5 text-neutral">
+            Rekap status dihitung dari {laporan.length} laporan terbaru yang dimuat dari total {totalTercatat} laporan.
+          </p>
+        )}
+      </section>
+
+      <section className="mt-4 rounded-3xl border border-base-300 bg-base-100 p-5 shadow-sm">
+        <h2 className="mb-3 font-bold">Aktivitas terbaru</h2>
+        {laporanTerbaru.length === 0 ? (
+          <p className="py-5 text-center text-sm text-neutral">
+            Belum ada laporan untuk ditampilkan. Laporan yang Anda isi akan muncul di sini.
+          </p>
+        ) : (
+          <ul className="divide-y divide-base-300">
+            {laporanTerbaru.map((item) => (
+              <li key={item.id} className="py-4 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-bold">{formatTanggal(item.date)}</p>
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${warnaPersetujuan[item.approvalStatus] || 'bg-slate-100 text-slate-700'}`}>
+                    {labelPersetujuan[item.approvalStatus] || item.approvalStatus}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs font-semibold text-neutral">
+                  Kehadiran: {labelKehadiran[item.attendanceStatus] || item.attendanceStatus}
+                </p>
+                {item.problem && (
+                  <p className="mt-2 min-w-0 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
+                    {item.problem}
+                  </p>
+                )}
+                {item.alasanIzin && (
+                  <p className="mt-2 min-w-0 whitespace-pre-wrap text-xs leading-5 text-neutral [overflow-wrap:anywhere]">
+                    Alasan izin: {item.alasanIzin}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Halaman>
   )
 }

@@ -1,13 +1,15 @@
 
 import { useEffect, useState } from 'react'
-import { ambilDaftarAkun, buatAkun } from '../lib/profil.js'
+import { ambilDaftarAkun, buatAkun, hapusAkun, tetapkanMentor } from '../lib/profil.js'
 
-export default function ManajemenAkun({ sesi, onKembali }) {
+export default function ManajemenAkun({ sesi, onKembali, onLogout }) {
   const [akun, setAkun] = useState([])
   const [memuat, setMemuat] = useState(true)
   const [error, setError] = useState('')
   const [pesan, setPesan] = useState('')
   const [menyimpan, setMenyimpan] = useState(false)
+  const [menetapkanMentorUntuk, setMenetapkanMentorUntuk] = useState(null)
+  const [menghapusAkun, setMenghapusAkun] = useState(null)
 
   const [form, setForm] = useState({
     username: '',
@@ -31,8 +33,24 @@ export default function ManajemenAkun({ sesi, onKembali }) {
   }
 
   useEffect(() => {
-    muatAkun()
-  }, [])
+    let aktif = true
+
+    async function muatAkunAwal() {
+      try {
+        const hasil = await ambilDaftarAkun(sesi.token)
+        if (aktif) setAkun(hasil.data || [])
+      } catch (err) {
+        if (aktif) setError(err.message || 'Gagal mengambil daftar akun.')
+      } finally {
+        if (aktif) setMemuat(false)
+      }
+    }
+
+    muatAkunAwal()
+    return () => {
+      aktif = false
+    }
+  }, [sesi.token])
 
   function ubahForm(e) {
     setForm({ ...form, [e.target.name]: e.target.value })
@@ -60,6 +78,52 @@ export default function ManajemenAkun({ sesi, onKembali }) {
       setMenyimpan(false)
     }
   }
+
+  async function handleTetapkanMentor(userId, nilaiMentor) {
+    setError('')
+    setPesan('')
+    setMenetapkanMentorUntuk(userId)
+
+    try {
+      const mentorId = nilaiMentor ? Number(nilaiMentor) : null
+      const hasil = await tetapkanMentor(sesi.token, userId, mentorId)
+      setPesan(hasil.message || 'Mentor peserta berhasil diperbarui.')
+      await muatAkun()
+    } catch (err) {
+      setError(err.message || 'Gagal memperbarui mentor peserta.')
+    } finally {
+      setMenetapkanMentorUntuk(null)
+    }
+  }
+
+  async function handleHapusAkun(item) {
+    const dampak = item.role === 'USER'
+      ? 'Seluruh laporan peserta ini juga akan dihapus permanen.'
+      : item.role === 'MENTOR'
+        ? 'Peserta bimbingannya akan menjadi belum ditetapkan; laporan mereka tetap tersimpan.'
+        : 'Akun administrator ini akan dihapus.'
+    const yakin = window.confirm(
+      `Hapus akun ${item.name} (@${item.username})?\n${dampak}\nTindakan ini tidak dapat dibatalkan.`
+    )
+    if (!yakin) return
+
+    setError('')
+    setPesan('')
+    setMenghapusAkun(item.id)
+
+    try {
+      const hasil = await hapusAkun(sesi.token, item.id)
+      setPesan(hasil.message || 'Akun berhasil dihapus.')
+      await muatAkun()
+    } catch (err) {
+      if (err.status === 401) onLogout()
+      else setError(err.message || 'Gagal menghapus akun.')
+    } finally {
+      setMenghapusAkun(null)
+    }
+  }
+
+  const daftarMentor = akun.filter((item) => item.role === 'MENTOR')
 
   return (
     <main className="min-h-screen bg-slate-50 p-4 sm:p-6">
@@ -191,7 +255,8 @@ export default function ManajemenAkun({ sesi, onKembali }) {
                     <th className="px-3 py-3">Nama</th>
                     <th className="px-3 py-3">Username</th>
                     <th className="px-3 py-3">Role</th>
-                    <th className="px-3 py-3">ID Mentor</th>
+                    <th className="px-3 py-3">Pembimbing</th>
+                    <th className="px-3 py-3">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -208,7 +273,39 @@ export default function ManajemenAkun({ sesi, onKembali }) {
                             ? 'Mentor'
                             : 'Admin'}
                       </td>
-                      <td className="px-3 py-3">{item.mentorId ?? '-'}</td>
+                      <td className="px-3 py-3">
+                        {item.role === 'USER' ? (
+                          <select
+                            aria-label={`Pilih mentor untuk ${item.name}`}
+                            value={item.mentorId ?? ''}
+                            disabled={menetapkanMentorUntuk === item.id || daftarMentor.length === 0}
+                            onChange={(e) => handleTetapkanMentor(item.id, e.target.value)}
+                            className="min-w-40 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm disabled:opacity-50"
+                          >
+                            <option value="">Belum ditetapkan</option>
+                            {daftarMentor.map((mentor) => (
+                              <option key={mentor.id} value={mentor.id}>
+                                {mentor.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : item.role === 'MENTOR' ? (
+                          <span className="text-slate-500">Pembimbing</span>
+                        ) : (
+                          '-'
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <button
+                          type="button"
+                          onClick={() => handleHapusAkun(item)}
+                          disabled={menghapusAkun !== null || Number(sesi.id) === item.id}
+                          title={Number(sesi.id) === item.id ? 'Akun yang sedang digunakan tidak dapat dihapus' : undefined}
+                          className="whitespace-nowrap rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {menghapusAkun === item.id ? 'Menghapus...' : Number(sesi.id) === item.id ? 'Akun aktif' : 'Hapus akun'}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -216,6 +313,14 @@ export default function ManajemenAkun({ sesi, onKembali }) {
             </div>
           )}
         </section>
+
+        <button
+          type="button"
+          onClick={onLogout}
+          className="mt-6 w-full rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-bold text-red-700 hover:bg-red-50 sm:w-auto"
+        >
+          Keluar dari Akun
+        </button>
       </div>
     </main>
   )

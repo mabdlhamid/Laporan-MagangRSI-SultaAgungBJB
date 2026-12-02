@@ -11,6 +11,8 @@ export default defineConfig({
       '/reports': 'http://localhost:3000',
       '/profile': 'http://localhost:3000',
       '/time': 'http://localhost:3000',
+      '/admin': 'http://localhost:3000',
+      '/mentor': 'http://localhost:3000',
     },
   },
 })

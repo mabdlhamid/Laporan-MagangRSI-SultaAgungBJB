@@ -54,14 +54,42 @@ const menu = [
   },
 ]
 
-export default function BottomNav({ aktif, onPindah }) {
+const menuAdmin = [
+  menu[0],
+  { ...menu[1], label: 'Semua Laporan' },
+  {
+    id: 'manajemen-akun',
+    label: 'Manajemen',
+    gambar: (
+      <svg {...ikon}>
+        <circle cx="9" cy="8" r="3" />
+        <path d="M3 20v-1a6 6 0 0 1 12 0v1M17 8h4M19 6v4M17 15a5 5 0 0 1 4 5" />
+      </svg>
+    ),
+  },
+  menu[3],
+]
+
+const menuMentor = [
+  menu[0],
+  { ...menu[1], label: 'Bimbingan' },
+  menu[3],
+]
+
+export default function BottomNav({ aktif, onPindah, role }) {
+  const menuTampil = role === 'ADMIN'
+    ? menuAdmin
+    : role === 'MENTOR'
+      ? menuMentor
+      : menu
+
   return (
     <nav
       aria-label="Menu utama"
       className="fixed inset-x-0 bottom-0 z-50 flex justify-center border-t border-base-300 bg-base-100/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-sm"
     >
       <div className="flex w-full max-w-lg">
-        {menu.map((m) => {
+        {menuTampil.map((m) => {
           const nyala = aktif === m.id
 
           return (
