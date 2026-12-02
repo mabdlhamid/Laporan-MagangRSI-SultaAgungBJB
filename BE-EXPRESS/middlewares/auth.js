@@ -1,8 +1,9 @@
 const jwt = require("jsonwebtoken");
+const prisma = require("../lib/prisma");
 
 // Middleware: wajib login.
 // Header yang dibaca: Authorization: Bearer <token>
-function authenticate(req, res, next) {
+async function authenticate(req, res, next) {
   const header = req.headers.authorization || "";
   const [scheme, token] = header.split(" ");
 
@@ -10,11 +11,33 @@ function authenticate(req, res, next) {
     return res.status(401).json({ message: "token tidak ditemukan" });
   }
 
+  let payload;
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
-    next();
+    payload = jwt.verify(token, process.env.JWT_SECRET);
   } catch (err) {
     return res.status(401).json({ message: "token tidak valid atau sudah kedaluwarsa" });
+  }
+
+  if (!payload || typeof payload !== "object" || !Number.isInteger(payload.id)) {
+    return res.status(401).json({ message: "token tidak valid" });
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: payload.id },
+      select: { id: true, role: true },
+    });
+
+    if (!user) {
+      return res.status(401).json({ message: "akun tidak ditemukan" });
+    }
+
+    // Gunakan role terbaru dari database, bukan claim role yang mungkin sudah lama.
+    req.user = user;
+    return next();
+  } catch (err) {
+    console.error("Gagal memeriksa akun pada database:", err);
+    return res.status(500).json({ message: "gagal memeriksa sesi pengguna" });
   }
 }
 

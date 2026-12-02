@@ -1,8 +1,9 @@
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import Login from './pages/Login.jsx'
-import Register from './pages/Register.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import ManajemenAkun from './pages/ManajemenAkun.jsx'
+import WaktuServer from './components/WaktuServer.jsx'
 
 const KEY = 'sesi-laporan'
 
@@ -18,29 +19,48 @@ export default function App() {
   const [sesi, setSesi] = useState(bacaSesi)
   const [halaman, setHalaman] = useState('login')
 
-  function handleLogin(data) {
-    localStorage.setItem(KEY, JSON.stringify(data))
-    setSesi(data)
-  }
-
-  function handleLogout() {
-    localStorage.removeItem(KEY)
-    setSesi(null)
-    setHalaman('login')
-  }
-
- if (!sesi && halaman === 'daftar') {
-  return <Register onMasuk={() => setHalaman('login')} />
+ function handleLogin(data) {
+  localStorage.setItem(KEY, JSON.stringify(data))
+  setSesi(data)
+  setHalaman('dashboard')
 }
+
+  const handleLogout = useCallback(() => {
+  localStorage.removeItem(KEY)
+  setSesi(null)
+  setHalaman('login')
+}, [])
 
   if (!sesi) {
     return (
       <Login
         onSuccess={handleLogin}
-        onDaftar={() => setHalaman('daftar')}
       />
     )
   }
 
-  return <Dashboard sesi={sesi} onLogout={handleLogout} />
+
+if (halaman === 'manajemen-akun' && sesi.role === 'ADMIN') {
+  return (
+    <>
+      <WaktuServer token={sesi.token} />
+      <ManajemenAkun
+        sesi={sesi}
+        onKembali={() => setHalaman('dashboard')}
+        onLogout={handleLogout}
+      />
+    </>
+  )
+}
+
+return (
+  <>
+    <WaktuServer token={sesi.token} />
+    <Dashboard
+      sesi={sesi}
+      onLogout={handleLogout}
+      onManajemenAkun={() => setHalaman('manajemen-akun')}
+    />
+  </>
+)
 }

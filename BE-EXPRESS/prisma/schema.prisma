@@ -16,6 +16,20 @@ datasource db {
 enum Role {
   USER
   ADMIN
+  MENTOR
+}
+
+enum AttendanceStatus {
+  HADIR
+  IZIN
+  TIDAK_HADIR
+}
+
+enum ApprovalStatus {
+  MENUNGGU
+  DISETUJUI
+  DITOLAK
+  PERLU_TINDAKAN
 }
 
 model User {
@@ -26,15 +40,36 @@ model User {
   role      Role     @default(USER)
   createdAt DateTime @default(now())
   reports   Report[]
+  email     String?  @unique
+  telepon   String?
+  institusi String?
+  jurusan   String?
+  divisi    String?
+  tanggalMulaiMagang DateTime? @db.Date
+  bio       String?  @db.Text
+  fotoProfilUrl      String? @db.Text
+  fotoProfilPublicId String?
+
+  mentorId Int?
+  mentor   User?  @relation("MentorMentees", fields: [mentorId], references: [id], onDelete: SetNull)
+  mentees  User[] @relation("MentorMentees")
 }
 
 model Report {
-  id        Int      @id @default(autoincrement())
-  date      DateTime @db.Date
-  problem   String   @db.Text
-  solving   String   @db.Text
-  kendala   String?  @db.Text
-  saran     String?  @db.Text
+  id      Int      @id @default(autoincrement())
+  date    DateTime @db.Date
+  problem String   @db.Text
+  solving String   @db.Text
+  kendala String?  @db.Text
+  saran   String?  @db.Text
+  alasanIzin String? @db.Text
+  mentorFeedback String? @db.Text
+
+  attendanceStatus AttendanceStatus @default(HADIR)
+  approvalStatus   ApprovalStatus   @default(MENUNGGU)
+  latitude         Float?
+  longitude        Float?
+
   userId    Int
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
