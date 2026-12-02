@@ -45,6 +45,7 @@ model User {
   institusi String?
   jurusan   String?
   divisi    String?
+  tanggalMulaiMagang DateTime? @db.Date
   bio       String?  @db.Text
   fotoProfilUrl      String? @db.Text
   fotoProfilPublicId String?
@@ -61,6 +62,8 @@ model Report {
   solving String   @db.Text
   kendala String?  @db.Text
   saran   String?  @db.Text
+  alasanIzin String? @db.Text
+  mentorFeedback String? @db.Text
 
   attendanceStatus AttendanceStatus @default(HADIR)
   approvalStatus   ApprovalStatus   @default(MENUNGGU)

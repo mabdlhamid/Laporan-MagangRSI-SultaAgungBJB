@@ -20,6 +20,7 @@ const select = {
   institusi: true,
   jurusan: true,
   divisi: true,
+  tanggalMulaiMagang: true,
   bio: true,
   fotoProfilUrl: true,
 };
