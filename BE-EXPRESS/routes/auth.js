@@ -5,60 +5,6 @@ const prisma = require("../lib/prisma");
 
 const router = express.Router();
 
-// POST /register
-// Body: { "username": "...", "password": "...", "name": "..." }
-router.post("/register", async (req, res) => {
-  try {
-    const { username, password, name } = req.body || {};
-
-    // kondisi paling spesifik ditaruh paling atas
-    if (!username && !password) {
-      return res.status(400).json({ message: "Register Gagal" });
-    }
-
-    if (!username) {
-      return res.status(400).json({ message: "username harus terisi" });
-    }
-
-    if (!password) {
-      return res.status(400).json({ message: "password harus terisi" });
-    }
-
-    if (!name) {
-      return res.status(400).json({ message: "name harus terisi" });
-    }
-
-    if (password.length < 6) {
-      return res.status(400).json({ message: "password minimal 6 karakter" });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const user = await prisma.user.create({
-      data: {
-        username,
-        password: hashedPassword,
-        name,
-        role: "USER",
-      },
-      select: {
-        id: true,
-        username: true,
-        name: true,
-        role: true,
-      },
-    });
-    return res.status(200).json(user);
-  } catch (err) {
-    // P2002 = pelanggaran unique (username sudah dipakai)
-    if (err.code === "P2002") {
-      return res.status(400).json({ message: "username sudah digunakan" });
-    }
-    console.error(err);
-    return res.status(500).json({ message: "terjadi kesalahan pada server" });
-  }
-});
-
 // POST /login
 // Body: { "username": "...", "password": "..." }
 router.post("/login", async (req, res) => {

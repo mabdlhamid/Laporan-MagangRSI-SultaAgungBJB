@@ -16,7 +16,7 @@ datasource db {
 enum Role {
   USER
   ADMIN
-  Me
+  MENTOR
 }
 
 enum AttendanceStatus {
@@ -46,6 +46,8 @@ model User {
   jurusan   String?
   divisi    String?
   bio       String?  @db.Text
+  fotoProfilUrl      String? @db.Text
+  fotoProfilPublicId String?
 
   mentorId Int?
   mentor   User?  @relation("MentorMentees", fields: [mentorId], references: [id], onDelete: SetNull)

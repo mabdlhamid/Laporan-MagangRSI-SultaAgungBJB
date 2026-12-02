@@ -8,6 +8,7 @@ const reportsRouter = require("./routes/reports");
 const profileRouter = require("./routes/profile");
 const { authenticate, authorize } = require("./middlewares/auth");
 const adminRouter = require("./routes/admin");
+const mentorRouter = require("./routes/mentor");
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.get("/admin", authenticate, authorize("ADMIN"), (req, res) => {
 app.use("/reports", reportsRouter);
 app.use("/profile", profileRouter);
 app.use("/admin", adminRouter);
+app.use("/mentor", mentorRouter);
 
 const PORT = process.env.PORT || 3000;
 module.exports = app.listen(PORT, () => {
