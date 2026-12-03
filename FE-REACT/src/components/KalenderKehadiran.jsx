@@ -16,6 +16,15 @@ const labelKehadiran = {
   TIDAK_HADIR: 'Tidak hadir (data lama)',
 }
 
+function formatJam(iso) {
+  if (!iso) return 'Belum tercatat'
+  return `${new Date(iso).toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Makassar',
+  })} WITA`
+}
+
 function buatTanggal(tahun, bulan, tanggal) {
   return new Date(tahun, bulan, tanggal, 12)
 }
@@ -40,8 +49,12 @@ function periodeDariTanggal(date, hariMulai) {
   return { mulai, selesai }
 }
 
-function ikonStatus(laporan) {
-  if (!laporan) return null
+function ikonStatus(laporan, kehadiran) {
+  if (!laporan) {
+    return kehadiran
+      ? { simbol: '✓', warna: 'text-teal-600', label: 'Check-in tercatat' }
+      : null
+  }
 
   if (laporan.approvalStatus === 'DITOLAK') {
     return { simbol: '×', warna: 'text-red-600', label: 'Ditolak' }
@@ -66,7 +79,7 @@ function ikonStatus(laporan) {
   return { simbol: '●', warna: 'text-sky-600', label: 'Menunggu persetujuan' }
 }
 
-export default function KalenderKehadiran({ laporan = [], onPilihTanggal, onPerbaiki, tanggalHariIni, tanggalMulaiMagang }) {
+export default function KalenderKehadiran({ laporan = [], kehadiran = [], onPilihTanggal, onPerbaiki, onCheckOut, checkOutDiproses, pesanCheckOut, errorCheckOut, tanggalHariIni, tanggalMulaiMagang }) {
   const hariIniISO = tanggalHariIni || formatISO(new Date())
   const tanggalAwalLaporan = useMemo(() => {
     if (tanggalMulaiMagang) return tanggalMulaiMagang.slice(0, 10)
@@ -118,7 +131,16 @@ export default function KalenderKehadiran({ laporan = [], onPilihTanggal, onPerb
     return hasil
   }, [laporan])
 
+  const kehadiranPerTanggal = useMemo(() => {
+    const hasil = {}
+    for (const item of kehadiran) {
+      if (item.date) hasil[item.date.slice(0, 10)] = item
+    }
+    return hasil
+  }, [kehadiran])
+
   const tanggalAktif = laporanPerTanggal[tanggalDipilih]
+  const kehadiranAktif = kehadiranPerTanggal[tanggalDipilih]
   const periodeAwalISO = formatISO(periode.mulai)
   const tanggalAwalPeriode = tanggalAwalLaporan && tanggalAwalLaporan > periodeAwalISO
     ? new Date(`${tanggalAwalLaporan}T12:00:00`)
@@ -182,7 +204,7 @@ export default function KalenderKehadiran({ laporan = [], onPilihTanggal, onPerb
           if (!date) return <div key={`kosong-${index}`} />
 
           const iso = formatISO(date)
-          const status = ikonStatus(laporanPerTanggal[iso])
+          const status = ikonStatus(laporanPerTanggal[iso], kehadiranPerTanggal[iso])
           const dipilih = iso === tanggalDipilih
           const hariIni = iso === hariIniISO
           const tanggalMasaDepan = iso > hariIniISO
@@ -218,9 +240,12 @@ export default function KalenderKehadiran({ laporan = [], onPilihTanggal, onPerb
         <span><b className="text-emerald-600">✓</b> Disetujui</span>
         <span><b className="text-red-600">×</b> Ditolak / tidak hadir</span>
         <span><b className="text-amber-600">▲</b> Perlu tindakan</span>
+        <span><b className="text-teal-600">✓</b> Check-in tercatat</span>
       </div>
 
       <div className="mt-5 min-w-0 max-w-full rounded-2xl bg-base-200/70 p-4">
+        {pesanCheckOut && <p role="status" className="mb-3 rounded-lg bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{pesanCheckOut}</p>}
+        {errorCheckOut && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{errorCheckOut}</p>}
         <p className="text-sm font-bold">
           {new Date(`${tanggalDipilih}T12:00:00`).toLocaleDateString('id-ID', {
             weekday: 'long',
@@ -230,33 +255,42 @@ export default function KalenderKehadiran({ laporan = [], onPilihTanggal, onPerb
           })}
         </p>
 
-        {tanggalAktif ? (
+        {tanggalAktif || kehadiranAktif ? (
           <>
-            <p className="mt-2 text-sm">
+            {tanggalAktif && <p className="mt-2 text-sm">
               Status: {labelKehadiran[tanggalAktif.attendanceStatus] || tanggalAktif.attendanceStatus || 'Hadir'}
-            </p>
-            {tanggalAktif.alasanIzin && (
+            </p>}
+            {tanggalAktif?.alasanIzin && (
               <p className="mt-1 min-w-0 max-w-full whitespace-pre-wrap text-sm text-neutral [overflow-wrap:anywhere]">
                 Alasan izin: {tanggalAktif.alasanIzin}
               </p>
             )}
-            {tanggalAktif.problem ? (
+            {tanggalAktif?.problem ? (
               <p className="mt-1 min-w-0 max-w-full whitespace-pre-wrap text-sm text-neutral [overflow-wrap:anywhere]">
                 {tanggalAktif.problem}
               </p>
-            ) : (
+            ) : tanggalAktif ? (
               <p className="mt-1 text-sm text-neutral">Tidak ada isian kegiatan karena status izin.</p>
-            )}
-            <p className="mt-2 text-xs text-neutral">
+            ) : null}
+            {tanggalAktif && <p className="mt-2 text-xs text-neutral">
               Persetujuan: {tanggalAktif.approvalStatus || 'MENUNGGU'}
-            </p>
-            {tanggalAktif.mentorFeedback && (
+            </p>}
+            {kehadiranAktif && (
+              <div className="mt-3 rounded-xl border border-base-300 bg-base-100 p-3 text-sm">
+                <p>Check-in: <b>{formatJam(kehadiranAktif.checkInAt)}</b></p>
+                <p className="mt-1">Check-out: <b>{formatJam(kehadiranAktif.checkOutAt)}</b></p>
+              </div>
+            )}
+            {!tanggalAktif && kehadiranAktif && (
+              <p className="mt-2 text-sm text-neutral">Check-in tercatat. Laporan tugas bisa diisi nanti dari menu Isi Laporan.</p>
+            )}
+            {tanggalAktif?.mentorFeedback && (
               <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3">
                 <p className="text-xs font-bold text-sky-900">Feedback mentor</p>
                 <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-sky-900">{tanggalAktif.mentorFeedback}</p>
               </div>
             )}
-            {tanggalAktif.approvalStatus === 'PERLU_TINDAKAN' && onPerbaiki && (
+            {tanggalAktif?.approvalStatus === 'PERLU_TINDAKAN' && onPerbaiki && (
               <button
                 type="button"
                 onClick={() => onPerbaiki(tanggalAktif)}
@@ -265,6 +299,17 @@ export default function KalenderKehadiran({ laporan = [], onPilihTanggal, onPerb
                 Perbaiki dan kirim ulang
               </button>
             )}
+            {tanggalDipilih === hariIniISO &&
+              kehadiranAktif && !kehadiranAktif.checkOutAt && onCheckOut && (
+                <button
+                  type="button"
+                  disabled={checkOutDiproses === kehadiranAktif.id}
+                  onClick={() => onCheckOut(kehadiranAktif)}
+                  className="mt-4 w-full rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 disabled:opacity-50"
+                >
+                  {checkOutDiproses === kehadiranAktif.id ? 'Mencatat check-out…' : 'Check-out sekarang'}
+                </button>
+              )}
           </>
         ) : (
           <p className="mt-2 text-sm text-neutral">

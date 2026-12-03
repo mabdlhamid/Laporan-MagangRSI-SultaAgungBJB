@@ -9,6 +9,7 @@ export default defineConfig({
       '/login': 'http://localhost:3000',
       '/register': 'http://localhost:3000',
       '/reports': 'http://localhost:3000',
+      '/attendance': 'http://localhost:3000',
       '/profile': 'http://localhost:3000',
       '/time': 'http://localhost:3000',
       '/admin': 'http://localhost:3000',

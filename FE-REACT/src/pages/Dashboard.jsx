@@ -14,6 +14,9 @@ import {
   buatLaporan,
   perbaruiLaporan,
   hapusLaporan,
+  ambilKehadiran,
+  checkInKehadiran,
+  checkOutKehadiran,
   ambilPesertaBimbingan,
   ubahTanggalMulaiMagang,
   ubahPersetujuan,
@@ -31,6 +34,15 @@ function formatTanggal(iso) {
     month: 'short',
     year: 'numeric',
   })
+}
+
+function formatJam(iso) {
+  if (!iso) return 'Belum tercatat'
+  return new Date(iso).toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Makassar',
+  }) + ' WITA'
 }
 
 const kapital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -134,6 +146,12 @@ function DaftarLaporan({ data, kosong, statusPersetujuan, kelasStatusPersetujuan
         </p>
       )}
 
+      {(item.checkInAt || item.checkOutAt) && (
+        <p className="mt-2 text-xs leading-5 text-neutral">
+          Check-in: {formatJam(item.checkInAt)} · Check-out: {formatJam(item.checkOutAt)}
+        </p>
+      )}
+
       {item.solving && (
         <>
           <p className="mt-2 text-xs text-neutral">Rekomendasi</p>
@@ -228,6 +246,7 @@ export default function Dashboard({ sesi, onLogout, onManajemenAkun}) {
 
   // ---------- Laporan ----------
   const [laporan, setLaporan] = useState([])
+  const [kehadiran, setKehadiran] = useState([])
   const [total, setTotal] = useState(0)
   const [memuat, setMemuat] = useState(true)
   const [errorMuat, setErrorMuat] = useState('')
@@ -253,6 +272,9 @@ const [attendanceStatus, setAttendanceStatus] = useState('HADIR')
   const [menyimpan, setMenyimpan] = useState(false)
   const [pesanError, setPesanError] = useState('')
   const [pesanBerhasil, setPesanBerhasil] = useState('')
+  const [checkOutDiproses, setCheckOutDiproses] = useState(null)
+  const [pesanCheckOut, setPesanCheckOut] = useState('')
+  const [errorCheckOut, setErrorCheckOut] = useState('')
   const [pencarian, setPencarian] = useState('')
 
   useEffect(() => {
@@ -267,6 +289,16 @@ const [attendanceStatus, setAttendanceStatus] = useState('HADIR')
       })
       .finally(() => setMemuat(false))
   }, [sesi.token, onLogout])
+
+  useEffect(() => {
+    if (sesi.role !== 'USER') return undefined
+    ambilKehadiran(sesi.token)
+      .then((res) => setKehadiran(res.data || []))
+      .catch((err) => {
+        if (err.status === 401) onLogout()
+        else setErrorCheckOut(kapital(err.message))
+      })
+  }, [sesi.role, sesi.token, onLogout])
 
   useEffect(() => {
     if (sesi.role !== 'ADMIN') return undefined
@@ -357,6 +389,43 @@ const [attendanceStatus, setAttendanceStatus] = useState('HADIR')
       else setErrorMuat(kapital(err.message))
     } finally {
       setMeninjauLaporan(null)
+    }
+  }
+
+  async function handleCheckOut(item) {
+    setCheckOutDiproses(item.id)
+    setPesanCheckOut('')
+    setErrorCheckOut('')
+    try {
+      const hasil = await checkOutKehadiran(sesi.token, item.id)
+      setKehadiran((dataLama) => dataLama.map((waktu) => waktu.id === item.id ? hasil : waktu))
+      setLaporan((dataLama) => dataLama.map((laporanItem) =>
+        laporanItem.date.slice(0, 10) === item.date.slice(0, 10)
+          ? { ...laporanItem, checkOutAt: hasil.checkOutAt }
+          : laporanItem
+      ))
+      setPesanCheckOut('Check-out berhasil dicatat oleh server.')
+    } catch (err) {
+      if (err.status === 401) onLogout()
+      else setErrorCheckOut(kapital(err.message))
+    } finally {
+      setCheckOutDiproses(null)
+    }
+  }
+
+  async function handleCheckIn() {
+    setCheckOutDiproses('check-in')
+    setPesanCheckOut('')
+    setErrorCheckOut('')
+    try {
+      const hasil = await checkInKehadiran(sesi.token)
+      setKehadiran((dataLama) => [hasil, ...dataLama.filter((item) => item.id !== hasil.id)])
+      setPesanCheckOut('Check-in berhasil dicatat oleh server. Laporan kegiatan dapat diisi nanti.')
+    } catch (err) {
+      if (err.status === 401) onLogout()
+      else setErrorCheckOut(kapital(err.message))
+    } finally {
+      setCheckOutDiproses(null)
     }
   }
 
@@ -524,6 +593,9 @@ const laporanHariIni = laporan.find(
 )
 const laporanPadaTanggal = laporan.find(
   (l) => l.date.slice(0, 10) === tanggal
+)
+const kehadiranPadaTanggal = kehadiran.find(
+  (item) => item.date.slice(0, 10) === tanggal
 )
 const sedangMemperbaikiLaporan = Boolean(
   laporanPadaTanggal?.approvalStatus === 'PERLU_TINDAKAN' &&
@@ -729,6 +801,11 @@ const statusPersetujuan = {
                         <p className="font-bold">{item.user?.name || 'Peserta magang'}</p>
                         <p className="mt-1 text-xs text-neutral">{formatTanggal(item.date)} · {statusKehadiran[item.attendanceStatus] || item.attendanceStatus}</p>
                         {item.alasanIzin && <p className="mt-2 text-sm text-neutral">Alasan izin: {item.alasanIzin}</p>}
+                        {(item.checkInAt || item.checkOutAt) && (
+                          <p className="mt-2 text-xs leading-5 text-neutral">
+                            Check-in {formatJam(item.checkInAt)} · Check-out {formatJam(item.checkOutAt)}
+                          </p>
+                        )}
                       </div>
                       <span className={`rounded-full px-3 py-1 text-xs font-bold ${kelasStatusPersetujuan[item.approvalStatus] || 'bg-slate-100 text-slate-700'}`}>
                         {statusPersetujuan[item.approvalStatus] || item.approvalStatus}
@@ -1167,8 +1244,13 @@ className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-s
             <KalenderKehadiran
               key={profil.tanggalMulaiMagang || laporan[laporan.length - 1]?.date?.slice(0, 10) || 'belum-ada-tanggal-mulai'}
               laporan={laporan}
+              kehadiran={kehadiran}
               onPilihTanggal={pilihTanggalRiwayat}
               onPerbaiki={mulaiPerbaikanLaporan}
+              onCheckOut={handleCheckOut}
+              checkOutDiproses={checkOutDiproses}
+              pesanCheckOut={pesanCheckOut}
+              errorCheckOut={errorCheckOut}
               tanggalHariIni={sekarang}
               tanggalMulaiMagang={profil.tanggalMulaiMagang}
             />
@@ -1220,6 +1302,11 @@ className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-s
                       <p className="mt-1 min-w-0 max-w-full whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{laporanPadaTanggal.kendala}</p>
                     </>
                   )}
+                  {kehadiranPadaTanggal && (
+                    <p className="mt-3 text-xs text-neutral">
+                      Check-in: {formatJam(kehadiranPadaTanggal.checkInAt)} · Check-out: {formatJam(kehadiranPadaTanggal.checkOutAt)}
+                    </p>
+                  )}
                 </div>
                 <p className="mt-4 text-xs leading-5 text-neutral">
                   {laporanPadaTanggal.approvalStatus === 'PERLU_TINDAKAN'
@@ -1235,6 +1322,18 @@ className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-s
                     Perbaiki dan kirim ulang
                   </button>
                 )}
+                {kehadiranPadaTanggal &&
+                  tanggal === sekarang &&
+                  !kehadiranPadaTanggal.checkOutAt && (
+                    <button
+                      type="button"
+                      disabled={checkOutDiproses === kehadiranPadaTanggal.id}
+                      onClick={() => handleCheckOut(kehadiranPadaTanggal)}
+                      className="mt-3 w-full rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 disabled:opacity-50"
+                    >
+                      {checkOutDiproses === kehadiranPadaTanggal.id ? 'Mencatat check-out…' : 'Check-out sekarang'}
+                    </button>
+                  )}
               </div>
             ) : (
               <>
@@ -1270,6 +1369,10 @@ className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-s
                   value={attendanceStatus}
                   onChange={(e) => {
                     const statusBaru = e.target.value
+                    if (kehadiranPadaTanggal && statusBaru !== 'HADIR') {
+                      setPesanError('Status tidak dapat diubah menjadi izin setelah check-in tercatat.')
+                      return
+                    }
                     setAttendanceStatus(statusBaru)
                     if (statusBaru !== 'IZIN_DENGAN_KETERANGAN') setAlasanIzin('')
                     if (statusBaru !== 'HADIR') {
@@ -1281,8 +1384,8 @@ className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-s
                   className={kelasInput}
                 >
                   <option value="HADIR">Hadir</option>
-                  <option value="IZIN_DENGAN_KETERANGAN">Izin dengan keterangan</option>
-                  <option value="IZIN_TANPA_KETERANGAN">Izin tanpa keterangan</option>
+                  <option value="IZIN_DENGAN_KETERANGAN" disabled={Boolean(kehadiranPadaTanggal)}>Izin dengan keterangan</option>
+                  <option value="IZIN_TANPA_KETERANGAN" disabled={Boolean(kehadiranPadaTanggal)}>Izin tanpa keterangan</option>
                   {sedangMemperbaikiLaporan && ['IZIN', 'TIDAK_HADIR'].includes(attendanceStatus) && (
                     <option value={attendanceStatus}>
                       {statusKehadiran[attendanceStatus]} (data lama)
@@ -1290,6 +1393,42 @@ className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-s
                   )}
                 </select>
               </div>
+
+              {tanggal === sekarang && attendanceStatus === 'HADIR' && !sedangMemperbaikiLaporan && (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                  <p className="text-sm font-bold text-emerald-900">Kehadiran hari ini</p>
+                  {kehadiranPadaTanggal ? (
+                    <>
+                      <p className="mt-2 text-sm text-emerald-900">Check-in: <b>{formatJam(kehadiranPadaTanggal.checkInAt)}</b></p>
+                      <p className="mt-1 text-sm text-emerald-900">Check-out: <b>{formatJam(kehadiranPadaTanggal.checkOutAt)}</b></p>
+                      {!kehadiranPadaTanggal.checkOutAt && (
+                        <button
+                          type="button"
+                          disabled={checkOutDiproses === kehadiranPadaTanggal.id}
+                          onClick={() => handleCheckOut(kehadiranPadaTanggal)}
+                          className="mt-3 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-sm font-bold text-emerald-800 disabled:opacity-50"
+                        >
+                          {checkOutDiproses === kehadiranPadaTanggal.id ? 'Mencatat check-out…' : 'Check-out sekarang'}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-1 text-xs leading-5 text-emerald-900">Catat waktu masuk sekarang. Tidak perlu mengisi tugas terlebih dahulu; laporan kegiatan bisa dikirim nanti.</p>
+                      <button
+                        type="button"
+                        disabled={checkOutDiproses === 'check-in'}
+                        onClick={handleCheckIn}
+                        className="mt-3 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        {checkOutDiproses === 'check-in' ? 'Mencatat check-in…' : 'Check-in sekarang'}
+                      </button>
+                    </>
+                  )}
+                  {pesanCheckOut && <p role="status" className="mt-2 text-xs font-semibold text-emerald-900">{pesanCheckOut}</p>}
+                  {errorCheckOut && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{errorCheckOut}</p>}
+                </div>
+              )}
 
               {attendanceStatus === 'IZIN_DENGAN_KETERANGAN' && (
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
@@ -1364,7 +1503,7 @@ className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-s
               </>
               ) : (
                 <p className="rounded-xl border border-base-300 bg-base-200/60 px-4 py-3 text-xs leading-5 text-neutral">
-                  Isian kegiatan, rekomendasi, kendala, dan GPS tidak diperlukan untuk status izin.
+                  Isian kegiatan, rekomendasi, dan kendala tidak diperlukan untuk status izin.
                 </p>
               )}
 
@@ -1394,7 +1533,9 @@ className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-s
                 {menyimpan && <span className="loading loading-spinner loading-sm" />}
                 {menyimpan
                   ? (sedangMemperbaikiLaporan ? 'Mengirim perbaikan…' : 'Menyimpan…')
-                  : (sedangMemperbaikiLaporan ? 'Kirim ulang untuk ditinjau' : 'Simpan laporan')}
+                  : (sedangMemperbaikiLaporan
+                    ? 'Kirim ulang untuk ditinjau'
+                    : 'Simpan laporan')}
               </button>
               {sedangMemperbaikiLaporan && (
                 <button

@@ -19,6 +19,18 @@ export function perbaruiLaporan(token, id, isi) {
   })
 }
 
+export function ambilKehadiran(token) {
+  return panggil('/attendance', token)
+}
+
+export function checkInKehadiran(token) {
+  return panggil('/attendance/check-in', token, { method: 'POST' })
+}
+
+export function checkOutKehadiran(token, id) {
+  return panggil(`/attendance/${id}/check-out`, token, { method: 'PATCH' })
+}
+
 export function hapusLaporan(token, id) {
   return panggil(`/reports/${id}`, token, { method: 'DELETE' })
 }
